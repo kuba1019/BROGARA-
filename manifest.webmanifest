@@ -1,9 +1,33 @@
+
 {
+  "id": "/BROGARA-/",
   "name": "BRON PARTS FINDER",
   "short_name": "BRON PARTS",
-  "start_url": "./",
+  "description": "Wyszukiwarka części samochodowych",
+  "start_url": "/BROGARA-/",
+  "scope": "/BROGARA-/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b0c0f",
   "theme_color": "#101114",
-  "description": "Wyszukiwarka części samochodowych"
+  "icons": [
+    {
+      "src": "/BROGARA-/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/BROGARA-/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/BROGARA-/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }
