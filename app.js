@@ -2,9 +2,11 @@
 const $ = id => document.getElementById(id);
 
 const API_BASE = "https://web-index-html-2.onrender.com";
+const TOKEN_STORAGE = "bron_app_token";
 
 let vehicles = JSON.parse(localStorage.getItem("bronVehicles") || "[]");
 let history = JSON.parse(localStorage.getItem("bronHistory") || "[]");
+let aiMessages = [];
 let scanStream = null;
 let scanTimer = null;
 
@@ -57,7 +59,6 @@ function buildSearchLinks(query) {
 
 function getResultArray(data) {
  if (Array.isArray(data)) return data;
-
  if (!data || typeof data !== "object") return null;
 
  const preferred = [
@@ -226,7 +227,7 @@ async function searchParts(query) {
   <div class="card">
    <h3>Wyszukiwanie części</h3>
    <p class="muted">Zapytanie: <b>${esc(q)}</b></p>
-   ${car ? `<p class="muted">Samochód: ${esc(car)}</p>` : ""}
+   ${car ? `<p class="muted">Samochód: <b>${esc(car)}</b></p>` : ""}
    <p class="muted">
     Katalog AutoPartsAPI wyszukuje po numerze OEM.
     Wyniki nie oznaczają automatycznie potwierdzonej zgodności z pojazdem.
@@ -248,7 +249,6 @@ async function searchParts(query) {
  `;
 
  const catalogHTML = await searchCatalog(q);
-
  const catalog = $("catalogResults");
  if (catalog) catalog.innerHTML = catalogHTML;
 
@@ -454,6 +454,11 @@ async function sendPhotoToAI() {
   "Zdjęcie wybrane. Rozpoznawanie obrazu nie jest jeszcze podłączone do serwera.";
 }
 
+// BRON AI — połączenie z serwerem Render
+function getAppToken() {
+ return localStorage.getItem(TOKEN_STORAGE) || "";
+}
+
 async function askAI() {
  const q = $("aiQuestion").value.trim();
 
@@ -462,61 +467,137 @@ async function askAI() {
   return;
  }
 
- const api = localStorage.getItem("bronApiUrl");
+ const answerBox = $("aiAnswer");
+ answerBox.innerHTML = '<div class="card">Łączenie z BRON AI...</div>';
 
- $("aiAnswer").innerHTML = '<div class="card">Analizuję zapytanie…</div>';
+ // Zachowujemy historię rozmowy w bieżącej sesji.
+ aiMessages.push({role:"user", content:q});
+ aiMessages = aiMessages.slice(-24);
 
- if (api) {
-  try {
-   const response = await fetch(api, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({message: q})
-   });
+ let token = getAppToken();
 
-   if (!response.ok) throw Error("HTTP " + response.status);
+ async function sendRequest() {
+  const headers = {"Content-Type":"application/json"};
+  if (token) headers["x-app-token"] = token;
 
-   const data = await response.json();
-
-   $("aiAnswer").innerHTML =
-    '<div class="card">' +
-    esc(data.reply || data.answer || JSON.stringify(data)) +
-    '</div>';
-
-   return;
-  } catch (e) {
-   $("aiAnswer").innerHTML =
-    '<div class="notice">Nie udało się połączyć z API: ' +
-    esc(e.message) + '</div>';
-   return;
-  }
+  return fetch(API_BASE + "/api/chat", {
+   method:"POST",
+   headers,
+   body:JSON.stringify({
+    messages:aiMessages,
+    search:false
+   })
+  });
  }
 
- $("aiAnswer").innerHTML = `
-  <div class="card">
-   <b>BRON AI</b>
-   <p class="muted">Nie ustawiono adresu API asystenta.</p>
-   <p class="muted"><b>Twoje pytanie:</b> ${esc(q)}</p>
-  </div>
- `;
+ try {
+  let response = await sendRequest();
+
+  // Jeśli serwer wymaga APP_TOKEN, pytamy o niego w aplikacji.
+  if (response.status === 401) {
+   const entered = prompt("Serwer wymaga APP_TOKEN. Wpisz wartość ustawioną w Render:");
+
+   if (!entered || !entered.trim()) {
+    throw new Error("Nie podano APP_TOKEN.");
+   }
+
+   token = entered.trim();
+   localStorage.setItem(TOKEN_STORAGE, token);
+   response = await sendRequest();
+  }
+
+  if (!response.ok) {
+   const errorText = await response.text();
+   let errorMessage = "Błąd serwera HTTP " + response.status;
+
+   try {
+    const errorData = JSON.parse(errorText);
+    errorMessage = errorData.error || errorData.message || errorMessage;
+   } catch {}
+
+   throw new Error(errorMessage);
+  }
+
+  if (!response.body) {
+   throw new Error("Serwer nie zwrócił strumienia odpowiedzi.");
+  }
+
+  answerBox.innerHTML = '<div class="card"><b>BRON AI</b><p id="aiStreamText"></p><span class="muted">Odpowiadam...</span></div>';
+
+  const output = $("aiStreamText");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  let buffer = "";
+  let answer = "";
+
+  while (true) {
+   const {value, done} = await reader.read();
+   if (done) break;
+
+   buffer += decoder.decode(value, {stream:true});
+   const lines = buffer.split("\n");
+   buffer = lines.pop() || "";
+
+   for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (!trimmed.startsWith("data:")) continue;
+
+    const dataText = trimmed.slice(5).trim();
+    if (!dataText || dataText === "[DONE]") continue;
+
+    try {
+     const data = JSON.parse(dataText);
+     const chunk = data.t ?? data.text ?? data.delta?.text ?? "";
+
+     if (chunk) {
+      answer += chunk;
+      output.textContent = answer;
+     }
+
+     if (data.error) {
+      throw new Error(data.error);
+     }
+    } catch (e) {
+     if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
+      if (e.message && !e.message.includes("JSON")) throw e;
+     }
+    }
+   }
+  }
+
+  if (!answer.trim()) {
+   throw new Error("BRON AI zwrócił pustą odpowiedź.");
+  }
+
+  aiMessages.push({role:"assistant", content:answer.trim()});
+  aiMessages = aiMessages.slice(-24);
+
+  const status = answerBox.querySelector(".muted");
+  if (status) status.textContent = "Odpowiedź BRON AI";
+
+ } catch (error) {
+  // Usuwamy ostatnie pytanie z historii, jeżeli nie otrzymano odpowiedzi.
+  if (aiMessages.length && aiMessages[aiMessages.length - 1].role === "user") {
+   aiMessages.pop();
+  }
+
+  answerBox.innerHTML =
+   '<div class="notice"><b>BRON AI — błąd połączenia</b><p>' +
+   esc(error.message || error) +
+   '</p></div>';
+ }
 }
 
 function saveApi() {
- const url = $("apiUrl").value.trim();
-
- if (url && !/^https:\/\//i.test(url)) {
-  alert("Adres API musi zaczynać się od https://");
-  return;
- }
-
- localStorage.setItem("bronApiUrl", url);
- alert("Adres API zapisany.");
+ alert("BRON AI korzysta teraz z wbudowanego serwera Render. Nie musisz wpisywać osobnego adresu API.");
 }
 
 function exportData() {
  const blob = new Blob(
   [JSON.stringify({vehicles, history}, null, 2)],
-  {type: "application/json"}
+  {type:"application/json"}
  );
 
  const a = document.createElement("a");
@@ -542,11 +623,11 @@ function clearData() {
 
 function esc(value) {
  return String(value ?? "").replace(/[&<>"']/g, c => ({
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  }[c]));
 }
 
@@ -559,6 +640,3 @@ if ("serviceWorker" in navigator) {
 renderRecent();
 renderGarage();
 renderVehicleFilter();
-
-const savedApi = localStorage.getItem("bronApiUrl");
-if (savedApi && $("apiUrl")) $("apiUrl").value = savedApi;
