@@ -1,0 +1,300 @@
+
+import express from "express";
+import path from "node:path";
+
+const app = express();
+
+const PORT = process.env.PORT || 3000;
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-latest";
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const MODEL = process.env.MODEL || "claude-sonnet-5-5";
+const APP_TOKEN = process.env.APP_TOKEN;
+const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID;
+const ELEVENLABS_MODEL_ID = process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2";
+const AUTOPARTS_API_KEY = process.env.AUTOPARTS_API_KEY;
+const AUTOPARTS_LANG_ID = process.env.AUTOPARTS_LANG_ID || "4";
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || "https://kuba1019.github.io").split(",").map(x => x.trim());
+
+app.set("trust proxy", 1);
+app.use(express.json({ limit: "10mb" }));
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && CORS_ORIGINS.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-app-token");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
+const limits = new Map();
+
+function rateLimit(max = 20) {
+  return (req, res, next) => {
+    const key = `${req.path}:${req.ip}`;
+    const now = Date.now();
+    let item = limits.get(key);
+    if (!item || now - item.start > 60000) item = { start: now, count: 0 };
+    item.count++;
+    limits.set(key, item);
+    if (item.count > max) {
+      return res.status(429).json({ ok: false, error: "Za dużo zapytań. Spróbuj za minutę." });
+    }
+    next();
+  };
+}
+
+function requireAppToken(req, res, next) {
+  const token = req.headers["x-app-token"];
+  if (!APP_TOKEN || token !== APP_TOKEN) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  next();
+}
+
+async function timedFetch(url, options = {}, ms = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.get("/health", (req, res) => {
+  res.json({
+    status: "online",
+    partsApiConfigured: Boolean(AUTOPARTS_API_KEY),
+    geminiConfigured: Boolean(GEMINI_API_KEY),
+    anthropicConfigured: Boolean(ANTHROPIC_API_KEY),
+    ttsConfigured: Boolean(ELEVENLABS_API_KEY && ELEVENLABS_VOICE_ID)
+  });
+});
+
+app.get("/diag", (req, res) => {
+  if (!APP_TOKEN || req.query.t !== APP_TOKEN) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  res.json({
+    ok: true,
+    partsApi: Boolean(AUTOPARTS_API_KEY),
+    gemini: Boolean(GEMINI_API_KEY),
+    anthropic: Boolean(ANTHROPIC_API_KEY),
+    elevenlabs: Boolean(ELEVENLABS_API_KEY)
+  });
+});
+
+app.use(express.static(process.cwd()));
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "index.html"));
+});
+
+app.post("/api/parts/search", rateLimit(15), async (req, res) => {
+  try {
+    if (!AUTOPARTS_API_KEY) {
+      return res.status(503).json({ ok: false, error: "Brak AUTOPARTS_API_KEY w Render." });
+    }
+
+    const query = String(req.body?.query || "").trim();
+    if (!query) return res.status(400).json({ ok: false, error: "Wpisz numer OEM." });
+    if (query.length > 100) return res.status(400).json({ ok: false, error: "Numer jest za długi." });
+
+    const url = new URL("https://auto-parts-catalog.apiprofile.com/api/v2/articles-oem/search-by-article-oem-no");
+    url.searchParams.set("langId", AUTOPARTS_LANG_ID);
+    url.searchParams.set("articleOemNo", query);
+    url.searchParams.set("page", "1");
+    url.searchParams.set("perPage", "20");
+
+    const response = await timedFetch(url, {
+      method: "GET",
+      headers: {
+        "x-apiprofile-key": AUTOPARTS_API_KEY,
+        "Accept": "application/json"
+      }
+    }, 15000);
+
+    const raw = await response.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = { rawResponse: raw.slice(0, 1500) };
+    }
+
+    if (!response.ok) {
+      console.error("AutoPartsAPI:", response.status, data);
+      return res.status(502).json({
+        ok: false,
+        error: "Błąd katalogu AutoPartsAPI.",
+        providerStatus: response.status,
+        details: data
+      });
+    }
+
+    res.json({ ok: true, provider: "AutoPartsAPI", query, data });
+  } catch (error) {
+    console.error("Parts search:", error);
+    res.status(500).json({
+      ok: false,
+      error: error.name === "AbortError" ? "Katalog nie odpowiedział w 15 sekund." : "Nie udało się połączyć z katalogiem."
+    });
+  }
+});
+
+async function askGemini(message, model) {
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+    encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(GEMINI_API_KEY);
+
+  const response = await timedFetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{
+          text: "Jesteś BRON AI, polskim asystentem motoryzacyjnym. Pomagasz w diagnostyce, naprawach, mechanice, elektronice i doborze części. Odpowiadasz po polsku, konkretnie. Nie wymyślaj danych technicznych."
+        }]
+      },
+      contents: [{ role: "user", parts: [{ text: message }] }],
+      generationConfig: { temperature: 0.4, maxOutputTokens: 3000 }
+    })
+  }, 30000);
+
+  const data = await response.json();
+  if (!response.ok) throw new Error(data?.error?.message || `Gemini HTTP ${response.status}`);
+
+  const answer = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("");
+  if (!answer) throw new Error("Gemini nie zwrócił odpowiedzi.");
+  return answer;
+}
+
+async function askClaude(message) {
+  const response = await timedFetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 3000,
+      system: "Jesteś BRON AI, polskim asystentem motoryzacyjnym. Odpowiadasz po polsku, konkretnie i nie wymyślasz danych technicznych.",
+      messages: [{ role: "user", content: message }]
+    })
+  }, 30000);
+
+  const data = await response.json();
+  if (!response.ok) throw new Error(data?.error?.message || `Claude HTTP ${response.status}`);
+
+  const answer = data?.content?.filter(x => x.type === "text").map(x => x.text).join("\n");
+  if (!answer) throw new Error("Claude nie zwrócił odpowiedzi.");
+  return answer;
+}
+
+app.post("/api/chat", rateLimit(10), requireAppToken, async (req, res) => {
+  try {
+    const message = String(req.body?.message || req.body?.prompt || "").trim();
+    if (!message) return res.status(400).json({ ok: false, error: "Wpisz pytanie." });
+    if (message.length > 12000) return res.status(400).json({ ok: false, error: "Wiadomość jest za długa." });
+
+    let reply = "";
+    let provider = "";
+
+    if (GEMINI_API_KEY) {
+      try {
+        reply = await askGemini(message, GEMINI_MODEL);
+        provider = "Gemini";
+      } catch (e) {
+        console.error("Gemini primary:", e.message);
+        if (GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
+          try {
+            reply = await askGemini(message, GEMINI_FALLBACK_MODEL);
+            provider = "Gemini fallback";
+          } catch (fallbackError) {
+            console.error("Gemini fallback:", fallbackError.message);
+          }
+        }
+      }
+    }
+
+    if (!reply && ANTHROPIC_API_KEY) {
+      try {
+        reply = await askClaude(message);
+        provider = "Claude";
+      } catch (e) {
+        console.error("Claude:", e.message);
+      }
+    }
+
+    if (!reply) return res.status(503).json({ ok: false, error: "Dostawcy AI nie zwrócili odpowiedzi. Sprawdź logi Render." });
+
+    res.json({ ok: true, reply, provider });
+  } catch (error) {
+    console.error("Chat error:", error);
+    res.status(500).json({ ok: false, error: "Błąd BRON AI." });
+  }
+});
+
+app.post("/api/tts", rateLimit(10), requireAppToken, async (req, res) => {
+  try {
+    if (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID) {
+      return res.status(503).json({ ok: false, error: "Brak konfiguracji ElevenLabs." });
+    }
+
+    const text = String(req.body?.text || "").trim();
+    if (!text) return res.status(400).json({ ok: false, error: "Brak tekstu." });
+    if (text.length > 5000) return res.status(400).json({ ok: false, error: "Tekst jest za długi." });
+
+    const response = await timedFetch(
+      "https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(ELEVENLABS_VOICE_ID),
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": ELEVENLABS_API_KEY,
+          "Content-Type": "application/json",
+          "Accept": "audio/mpeg"
+        },
+        body: JSON.stringify({
+          text,
+          model_id: ELEVENLABS_MODEL_ID,
+          voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+        })
+      },
+      30000
+    );
+
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error("ElevenLabs:", response.status, detail);
+      return res.status(502).json({ ok: false, error: "ElevenLabs nie wygenerował dźwięku.", providerStatus: response.status });
+    }
+
+    const audio = Buffer.from(await response.arrayBuffer());
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Content-Length", audio.length);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(audio);
+  } catch (error) {
+    console.error("TTS error:", error);
+    res.status(500).json({ ok: false, error: "Błąd generowania mowy." });
+  }
+});
+
+app.use((error, req, res, next) => {
+  console.error("Server error:", error);
+  if (res.headersSent) return next(error);
+  res.status(500).json({ ok: false, error: "Wewnętrzny błąd serwera." });
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log("BRON API działa na porcie " + PORT);
+  console.log("AutoPartsAPI:", Boolean(AUTOPARTS_API_KEY));
+});
