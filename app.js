@@ -1,14 +1,7 @@
 
 const $ = id => document.getElementById(id);
 
-const sampleParts = [
- {name:"Filtr oleju",brand:"MANN-FILTER",number:"W 7015",category:"Filtry",note:"Sprawdź zastosowanie po VIN."},
- {name:"Filtr powietrza",brand:"Bosch",number:"F 026 400 123",category:"Filtry",note:"Sprawdź wymiary i zastosowanie."},
- {name:"Klocki hamulcowe przednie",brand:"ATE",number:"13.0460-7292.2",category:"Hamulce",note:"Dobór zależy od układu hamulcowego."},
- {name:"Świeca zapłonowa",brand:"NGK",number:"97237",category:"Silnik",note:"Sprawdź kod silnika."},
- {name:"Czujnik ABS",brand:"Bosch",number:"0265007890",category:"Elektronika",note:"Potwierdź zgodność z pojazdem."},
- {name:"Pasek wielorowkowy",brand:"ContiTech",number:"6PK1693",category:"Napęd",note:"Długość zależy od wersji silnika."}
-];
+const API_BASE = "https://web-index-html-2.onrender.com";
 
 let vehicles = JSON.parse(localStorage.getItem("bronVehicles") || "[]");
 let history = JSON.parse(localStorage.getItem("bronHistory") || "[]");
@@ -40,9 +33,7 @@ function renderVehicleFilter() {
    `<option value="${i}">${esc(v.make)} ${esc(v.model)} ${esc(v.year)}</option>`
   ).join("");
 
- if ([...s.options].some(o => o.value === previous)) {
-  s.value = previous;
- }
+ if ([...s.options].some(o => o.value === previous)) s.value = previous;
 }
 
 function getSelectedVehicle() {
@@ -64,7 +55,150 @@ function buildSearchLinks(query) {
  ];
 }
 
-function searchParts(query) {
+function getResultArray(data) {
+ if (Array.isArray(data)) return data;
+
+ if (!data || typeof data !== "object") return null;
+
+ const preferred = [
+  "articles", "results", "items", "data",
+  "articleList", "articleOemList", "content"
+ ];
+
+ for (const key of preferred) {
+  if (Array.isArray(data[key])) return data[key];
+ }
+
+ for (const value of Object.values(data)) {
+  if (Array.isArray(value) && value.some(x => x && typeof x === "object")) {
+   return value;
+  }
+ }
+
+ for (const value of Object.values(data)) {
+  if (value && typeof value === "object") {
+   const found = getResultArray(value);
+   if (found) return found;
+  }
+ }
+
+ return null;
+}
+
+function getField(item, names) {
+ for (const name of names) {
+  const value = item?.[name];
+  if (value !== undefined && value !== null && value !== "") {
+   if (typeof value === "object") return JSON.stringify(value);
+   return String(value);
+  }
+ }
+ return "";
+}
+
+function renderCatalogResults(data) {
+ const results = getResultArray(data);
+
+ if (!results || results.length === 0) {
+  return `
+   <div class="card empty">
+    Katalog nie zwrócił listy części dla tego numeru.
+    Spróbuj sprawdzić numer OEM lub skorzystaj z wyszukiwarek poniżej.
+   </div>
+   <details class="card">
+    <summary>Szczegóły odpowiedzi katalogu</summary>
+    <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(data, null, 2))}</pre>
+   </details>
+  `;
+ }
+
+ return `
+  <div class="card">
+   <h3>Wyniki katalogu AutoPartsAPI</h3>
+   <p class="muted">Liczba zwróconych pozycji: ${results.length}</p>
+  </div>
+  ${results.map((item, index) => {
+   const name = getField(item, [
+    "articleName", "name", "description", "articleDescription",
+    "genericArticleDescription", "title"
+   ]);
+
+   const number = getField(item, [
+    "articleNo", "articleNumber", "articleOemNo",
+    "oemNumber", "number", "reference"
+   ]);
+
+   const brand = getField(item, [
+    "brandName", "brand", "manufacturerName",
+    "manufacturer", "supplierName"
+   ]);
+
+   const extra = Object.entries(item || {})
+    .filter(([key, value]) =>
+     value !== null &&
+     value !== undefined &&
+     typeof value !== "object" &&
+     !/image|picture|photo|url|link/i.test(key)
+    )
+    .slice(0, 10);
+
+   return `
+    <div class="card result">
+     <h3>${esc(name || "Pozycja katalogowa " + (index + 1))}</h3>
+     ${brand ? `<p>Producent: <b>${esc(brand)}</b></p>` : ""}
+     ${number ? `<p>Numer: <b>${esc(number)}</b></p>` : ""}
+     ${extra.map(([key, value]) => `
+      <p class="muted">${esc(key)}: ${esc(value)}</p>
+     `).join("")}
+    </div>
+   `;
+  }).join("")}
+ `;
+}
+
+async function searchCatalog(query) {
+ const results = $("partsResults");
+
+ results.innerHTML = `
+  <div class="card">
+   <b>Łączenie z katalogiem AutoPartsAPI…</b>
+   <p class="muted">Pobieranie danych z serwera.</p>
+  </div>
+ `;
+
+ try {
+  const response = await fetch(API_BASE + "/api/parts/search", {
+   method: "POST",
+   headers: {"Content-Type": "application/json"},
+   body: JSON.stringify({query})
+  });
+
+  const text = await response.text();
+  let data;
+
+  try {
+   data = JSON.parse(text);
+  } catch {
+   throw new Error("Serwer zwrócił nieprawidłową odpowiedź.");
+  }
+
+  if (!response.ok || data.ok === false) {
+   throw new Error(data.error || data.message || "Błąd HTTP " + response.status);
+  }
+
+  return renderCatalogResults(data.data ?? data);
+ } catch (error) {
+  return `
+   <div class="notice">
+    <b>Nie udało się pobrać wyników katalogu.</b>
+    <p>${esc(error.message)}</p>
+    Sprawdź połączenie internetowe i spróbuj ponownie.
+   </div>
+  `;
+ }
+}
+
+async function searchParts(query) {
  const q = (query ?? $("q").value).trim();
 
  if (!q) {
@@ -88,21 +222,19 @@ function searchParts(query) {
  const fullQuery = [q, car].filter(Boolean).join(" ");
  const links = buildSearchLinks(fullQuery);
 
- const found = sampleParts.filter(p =>
-  (p.name + " " + p.brand + " " + p.number + " " + p.category)
-   .toLowerCase().includes(q.toLowerCase())
- );
-
- let html = `
+ $("partsResults").innerHTML = `
   <div class="card">
-   <h3>Wyszukiwanie internetowe</h3>
-   <p class="muted">Szukana część: <b>${esc(q)}</b></p>
+   <h3>Wyszukiwanie części</h3>
+   <p class="muted">Zapytanie: <b>${esc(q)}</b></p>
    ${car ? `<p class="muted">Samochód: ${esc(car)}</p>` : ""}
-   <div class="notice">
-    Wybierz serwis, aby zobaczyć aktualne wyniki wyszukiwania.
-    Zgodność części trzeba potwierdzić po numerze OEM i danych pojazdu.
-   </div>
-   <b>Dostępne źródła</b>
+   <p class="muted">
+    Katalog AutoPartsAPI wyszukuje po numerze OEM.
+    Wyniki nie oznaczają automatycznie potwierdzonej zgodności z pojazdem.
+   </p>
+  </div>
+  <div id="catalogResults"></div>
+  <div class="card">
+   <h3>Wyszukaj również w sklepach</h3>
    ${links.map(link => `
     <a class="btn secondary"
        style="display:block;text-align:center;text-decoration:none;margin:9px 0"
@@ -115,24 +247,11 @@ function searchParts(query) {
   </div>
  `;
 
- if (found.length) {
-  html += '<div class="card"><b>Dopasowania w katalogu przykładowym</b></div>';
+ const catalogHTML = await searchCatalog(q);
 
-  html += found.map(p => `
-   <div class="card result">
-    <div>
-     <h3>${esc(p.name)}</h3>
-     <p>
-      ${esc(p.brand)} • ${esc(p.category)}<br>
-      Numer: <b>${esc(p.number)}</b><br>
-      ${esc(p.note)}
-     </p>
-    </div>
-   </div>
-  `).join("");
- }
+ const catalog = $("catalogResults");
+ if (catalog) catalog.innerHTML = catalogHTML;
 
- $("partsResults").innerHTML = html;
  renderRecent();
 }
 
@@ -142,7 +261,8 @@ function externalPart(q) {
   ? `${vehicle.make} ${vehicle.model} ${vehicle.year || ""} ${vehicle.engine || ""}`
   : "";
 
- const fullQuery = [decodeURIComponent(q), car].filter(Boolean).join(" ");
+ const fullQuery = [q, car].filter(Boolean).join(" ");
+
  window.open(
   "https://www.google.com/search?q=" +
   encodeURIComponent(fullQuery + " części samochodowe"),
@@ -161,9 +281,13 @@ function searchExternal() {
 }
 
 function renderRecent() {
- $("recentCount").textContent = history.length + " zapisanych";
+ if ($("recentCount")) {
+  $("recentCount").textContent = history.length + " zapisanych";
+ }
 
  const list = $("recentList");
+ if (!list) return;
+
  list.className = history.length ? "card" : "card empty";
 
  if (!history.length) {
@@ -216,7 +340,10 @@ function addVehicle() {
 }
 
 function renderGarage() {
- $("garageList").innerHTML = vehicles.length
+ const list = $("garageList");
+ if (!list) return;
+
+ list.innerHTML = vehicles.length
   ? vehicles.map((v, i) => `
    <div class="card">
     <div class="row">
@@ -287,9 +414,7 @@ function stopScan() {
  if (scanTimer) clearInterval(scanTimer);
  scanTimer = null;
 
- if (scanStream) {
-  scanStream.getTracks().forEach(track => track.stop());
- }
+ if (scanStream) scanStream.getTracks().forEach(track => track.stop());
  scanStream = null;
 
  $("video").style.display = "none";
@@ -325,11 +450,8 @@ async function sendPhotoToAI() {
   return;
  }
 
- const api = localStorage.getItem("bronApiUrl");
-
- $("scanStatus").textContent = api
-  ? "Zdjęcie wybrane. Obecny endpoint musi obsługiwać przesyłanie i analizę obrazów."
-  : "Zdjęcie jest gotowe. Do rozpoznawania potrzebny jest serwer AI obsługujący obrazy.";
+ $("scanStatus").textContent =
+  "Zdjęcie wybrane. Rozpoznawanie obrazu nie jest jeszcze podłączone do serwera.";
 }
 
 async function askAI() {
@@ -342,8 +464,7 @@ async function askAI() {
 
  const api = localStorage.getItem("bronApiUrl");
 
- $("aiAnswer").innerHTML =
-  '<div class="card">Analizuję zapytanie…</div>';
+ $("aiAnswer").innerHTML = '<div class="card">Analizuję zapytanie…</div>';
 
  if (api) {
   try {
@@ -373,14 +494,9 @@ async function askAI() {
 
  $("aiAnswer").innerHTML = `
   <div class="card">
-   <b>BRON AI – tryb demonstracyjny</b>
-   <p class="muted">
-    Do prawdziwego asystenta potrzebny jest skonfigurowany serwer AI.
-   </p>
+   <b>BRON AI</b>
+   <p class="muted">Nie ustawiono adresu API asystenta.</p>
    <p class="muted"><b>Twoje pytanie:</b> ${esc(q)}</p>
-   <p class="muted">
-    Przy doborze części sprawdź numer OEM, VIN i kod silnika.
-   </p>
   </div>
  `;
 }
@@ -445,4 +561,4 @@ renderGarage();
 renderVehicleFilter();
 
 const savedApi = localStorage.getItem("bronApiUrl");
-if (savedApi) $("apiUrl").value = savedApi;
+if (savedApi && $("apiUrl")) $("apiUrl").value = savedApi;
