@@ -1,25 +1,67 @@
+
 <!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101114">
-<meta name="description" content="BRON PARTS FINDER — wyszukiwarka części samochodowych">
+<meta name="description" content="BRON PARTS FINDER — internetowa wyszukiwarka części samochodowych">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <title>BRON PARTS FINDER</title>
 <style>
 :root{--bg:#0b0c0f;--panel:#15171c;--panel2:#1d2027;--line:#2b2e37;--txt:#f4f5f7;--muted:#9ba1ad;--orange:#ff7417;--orange2:#ff9a42;--green:#57d69a;--red:#ff6464}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#342012 0,transparent 34%),var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:760px;margin:auto;padding:16px 16px 92px}
-header{display:flex;align-items:center;justify-content:space-between;padding:8px 0 18px}.brand{display:flex;align-items:center;gap:11px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#ff9a42,#e94c00);display:grid;place-items:center;color:#111;font-weight:1000;font-size:19px;box-shadow:0 6px 25px #ff741733}.brand strong{display:block;letter-spacing:1.3px;font-size:15px}.brand small{color:var(--muted);font-size:10px;letter-spacing:2px}.status{border:1px solid #3a2a20;color:var(--orange2);border-radius:20px;padding:7px 10px;font-size:11px}
-.hero{padding:21px;border:1px solid #3b2b20;border-radius:22px;background:linear-gradient(130deg,#24170f,#17191e 65%);margin-bottom:17px}.eyebrow{font-size:10px;color:var(--orange2);letter-spacing:2px;font-weight:800}.hero h1{font-size:27px;line-height:1.1;margin:9px 0}.hero p{color:#c0c2c8;font-size:13px;line-height:1.5;margin:0 0 16px}.hero-actions{display:flex;gap:9px;flex-wrap:wrap}
-.btn{border:0;border-radius:12px;padding:12px 15px;font-weight:750;background:var(--orange);color:#17100b}.btn.secondary{background:#292c34;color:var(--txt);border:1px solid #3a3e48}.btn.ghost{background:transparent;color:var(--orange2);border:1px solid #694021}.btn.small{padding:9px 11px;font-size:12px}
-.section{margin:21px 0}.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}.section h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}
-.searchbox{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:8px}.searchbox input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:var(--txt);padding:7px;font-size:14px}
-.quickgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.quick{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;text-align:left;color:var(--txt);min-height:105px}.quick .ico{font-size:22px}.quick b{display:block;margin:9px 0 3px;font-size:13px}.quick span:last-child{font-size:11px;color:var(--muted)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#302116;color:var(--orange2);border:1px solid #57351e}.field{width:100%;background:#101216;border:1px solid #343843;color:var(--txt);border-radius:11px;padding:12px;margin:6px 0 11px;outline:none}.field:focus{border-color:var(--orange)}label{display:block;font-size:12px;color:#c3c6ce;margin-top:8px}.result{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.result h3{font-size:14px;margin:0 0 5px}.result p{font-size:11px;color:var(--muted);margin:0;line-height:1.5}.price{color:var(--orange2);font-weight:800;white-space:nowrap}.tabs{position:fixed;bottom:0;left:0;right:0;background:#111318ed;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))}.tabs-inner{width:min(760px,100%);display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.tab{background:none;border:0;color:#8f95a0;padding:7px 2px;font-size:10px}.tab span{display:block;font-size:19px;margin-bottom:3px}.tab.active{color:var(--orange2)}
-.page{display:none}.page.active{display:block}.notice{background:#241c15;border:1px solid #57351e;color:#eac8a9;border-radius:12px;padding:11px;font-size:11px;line-height:1.5;margin:10px 0}.empty{padding:22px;text-align:center;color:var(--muted);font-size:12px}.tagline{font-size:10px;color:var(--muted);margin-top:5px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% -10%,#342012 0,transparent 34%),var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{max-width:760px;margin:auto;padding:16px 16px 92px}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 0 18px}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#ff9a42,#e94c00);display:grid;place-items:center;color:#111;font-weight:1000;font-size:19px;box-shadow:0 6px 25px #ff741733}
+.brand strong{display:block;letter-spacing:1.3px;font-size:15px}
+.brand small{color:var(--muted);font-size:10px;letter-spacing:2px}
+.status{border:1px solid #3a2a20;color:var(--orange2);border-radius:20px;padding:7px 10px;font-size:11px}
+.hero{padding:21px;border:1px solid #3b2b20;border-radius:22px;background:linear-gradient(130deg,#24170f,#17191e 65%);margin-bottom:17px}
+.eyebrow{font-size:10px;color:var(--orange2);letter-spacing:2px;font-weight:800}
+.hero h1{font-size:27px;line-height:1.1;margin:9px 0}
+.hero p{color:#c0c2c8;font-size:13px;line-height:1.5;margin:0 0 16px}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 15px;font-weight:750;background:var(--orange);color:#17100b}
+.btn.secondary{background:#292c34;color:var(--txt);border:1px solid #3a3e48}
+.btn.ghost{background:transparent;color:var(--orange2);border:1px solid #694021}
+.btn.small{padding:9px 11px;font-size:12px}
+.section{margin:21px 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+.section h2{font-size:16px;margin:0}
+.muted{color:var(--muted);font-size:12px}
+.searchbox{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:8px}
+.searchbox input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:var(--txt);padding:7px;font-size:14px}
+.quickgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.quick{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;text-align:left;color:var(--txt);min-height:105px}
+.quick .ico{font-size:22px}
+.quick b{display:block;margin:9px 0 3px;font-size:13px}
+.quick span:last-child{font-size:11px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#302116;color:var(--orange2);border:1px solid #57351e}
+.field{width:100%;background:#101216;border:1px solid #343843;color:var(--txt);border-radius:11px;padding:12px;margin:6px 0 11px;outline:none}
+.field:focus{border-color:var(--orange)}
+label{display:block;font-size:12px;color:#c3c6ce;margin-top:8px}
+.result{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.result h3{font-size:14px;margin:0 0 5px}
+.result p{font-size:11px;color:var(--muted);margin:0;line-height:1.5}
+.price{color:var(--orange2);font-weight:800;white-space:nowrap}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#111318ed;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))}
+.tabs-inner{width:min(760px,100%);display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tab{background:none;border:0;color:#8f95a0;padding:7px 2px;font-size:10px}
+.tab span{display:block;font-size:19px;margin-bottom:3px}
+.tab.active{color:var(--orange2)}
+.page{display:none}
+.page.active{display:block}
+.notice{background:#241c15;border:1px solid #57351e;color:#eac8a9;border-radius:12px;padding:11px;font-size:11px;line-height:1.5;margin:10px 0}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:12px}
+.tagline{font-size:10px;color:var(--muted);margin-top:5px}
 .photo-preview{max-width:100%;max-height:210px;border-radius:12px;display:none;margin:10px 0;border:1px solid var(--line)}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 @media(min-width:600px){.quickgrid{grid-template-columns:repeat(4,1fr)}.hero h1{font-size:34px}}
@@ -27,72 +69,154 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 </head>
 <body>
 <div class="app">
-<header><div class="brand"><div class="logo">BP</div><div><strong>BRON PARTS FINDER</strong><small>SMART AUTOMOTIVE PARTS</small></div></div><div class="status">● SYSTEM ONLINE</div></header>
+<header>
+<div class="brand">
+<div class="logo">BP</div>
+<div><strong>BRON PARTS FINDER</strong><small>SMART AUTOMOTIVE PARTS</small></div>
+</div>
+<div class="status">● SYSTEM ONLINE</div>
+</header>
 
 <main id="home" class="page active">
- <section class="hero"><div class="eyebrow">YOUR DIGITAL PARTS GARAGE</div><h1>Znajdź właściwą<br>część do auta.</h1><p>Wyszukuj po nazwie, numerze katalogowym lub wybierz samochód ze swojego garażu.</p><div class="hero-actions"><button class="btn" onclick="showPage('search')">Szukaj części</button><button class="btn secondary" onclick="showPage('scanner')">Otwórz skaner</button></div></section>
- <div class="section"><div class="section-head"><h2>Szybki dostęp</h2><span class="muted">BRON TOOLS</span></div><div class="quickgrid">
-  <button class="quick" onclick="showPage('garage')"><span class="ico">🚘</span><b>Mój garaż</b><span>Zapisane pojazdy</span></button>
-  <button class="quick" onclick="showPage('scanner')"><span class="ico">▦</span><b>Skaner części</b><span>Kod kreskowy / numer</span></button>
-  <button class="quick" onclick="showPage('ai')"><span class="ico">✦</span><b>Asystent AI</b><span>Pomoc w doborze</span></button>
-  <button class="quick" onclick="showPage('search')"><span class="ico">⚙</span><b>Katalog części</b><span>Wyszukiwanie i filtry</span></button>
- </div></div>
- <div class="section"><div class="section-head"><h2>Ostatnie wyszukiwania</h2><span class="muted" id="recentCount">0 zapisanych</span></div><div id="recentList" class="card empty">Nie ma jeszcze historii wyszukiwania.</div></div>
- <div class="notice">Wskazówka: zgodność części zawsze weryfikuj po VIN, kodzie silnika i numerze OEM. Wyniki demonstracyjne nie są potwierdzeniem dopasowania.</div>
+<section class="hero">
+<div class="eyebrow">YOUR DIGITAL PARTS GARAGE</div>
+<h1>Znajdź właściwą<br>część do auta.</h1>
+<p>Wyszukuj części po nazwie, numerze OEM lub numerze katalogowym. Sprawdzaj oferty w popularnych sklepach i serwisach motoryzacyjnych.</p>
+<div class="hero-actions">
+<button class="btn" onclick="showPage('search')">Szukaj części</button>
+<button class="btn secondary" onclick="showPage('scanner')">Otwórz skaner</button>
+</div>
+</section>
+
+<div class="section">
+<div class="section-head"><h2>Szybki dostęp</h2><span class="muted">BRON TOOLS</span></div>
+<div class="quickgrid">
+<button class="quick" onclick="showPage('garage')"><span class="ico">🚘</span><b>Mój garaż</b><span>Zapisane pojazdy</span></button>
+<button class="quick" onclick="showPage('scanner')"><span class="ico">▦</span><b>Skaner części</b><span>Kod kreskowy / numer</span></button>
+<button class="quick" onclick="showPage('ai')"><span class="ico">✦</span><b>Asystent AI</b><span>Pomoc w doborze</span></button>
+<button class="quick" onclick="showPage('search')"><span class="ico">⚙</span><b>Wyszukiwarka części</b><span>Oferty internetowe</span></button>
+</div>
+</div>
+
+<div class="section">
+<div class="section-head"><h2>Ostatnie wyszukiwania</h2><span class="muted" id="recentCount">0 zapisanych</span></div>
+<div id="recentList" class="card empty">Nie ma jeszcze historii wyszukiwania.</div>
+</div>
+
+<div class="notice">Wskazówka: przed zakupem sprawdź zgodność części z pojazdem po numerze VIN, kodzie silnika i numerze OEM. Sam wynik wyszukiwania nie gwarantuje dopasowania.</div>
 </main>
 
 <section id="search" class="page">
- <div class="section-head"><h2>Wyszukiwarka części</h2><span class="pill">KATALOG</span></div>
- <div class="searchbox"><input id="q" placeholder="Np. filtr oleju, 03C115562..." onkeydown="if(event.key==='Enter')searchParts()"><button class="btn small" onclick="searchParts()">Szukaj</button></div>
- <label>Wybierz samochód (opcjonalnie)</label><select class="field" id="vehicleFilter"><option value="">Wszystkie samochody</option></select>
- <div class="row"><span class="muted">Przykładowy katalog demonstracyjny</span><button class="btn ghost small" onclick="searchExternal()">Szukaj w internecie ↗</button></div>
- <div id="partsResults" style="margin-top:12px"><div class="empty">Wpisz nazwę części lub numer katalogowy.</div></div>
- <div class="notice">Katalog zawiera przykładowe pozycje demonstracyjne. Wyszukiwanie ofert internetowych otwiera wyszukiwarkę; nie pobiera jeszcze automatycznie cen ze sklepów.</div>
+<div class="section-head"><h2>Internetowa wyszukiwarka części</h2><span class="pill">ONLINE SEARCH</span></div>
+
+<div class="card">
+<p class="muted">Wpisz numer OEM, numer katalogowy lub nazwę części. Możesz też wybrać samochód ze swojego garażu.</p>
+<div class="searchbox">
+<input id="q" placeholder="Np. filtr oleju, 03C115562..." onkeydown="if(event.key==='Enter')searchParts()">
+<button class="btn small" onclick="searchParts()">Szukaj</button>
+</div>
+
+<label>Wybierz samochód (opcjonalnie)</label>
+<select class="field" id="vehicleFilter">
+<option value="">Wszystkie samochody</option>
+</select>
+
+<div class="row">
+<span class="muted">Źródła wyszukiwania</span>
+<button class="btn ghost small" onclick="searchExternal()">Szukaj w internecie ↗</button>
+</div>
+</div>
+
+<div id="partsResults" style="margin-top:12px">
+<div class="empty">Wpisz nazwę części lub numer katalogowy, aby rozpocząć wyszukiwanie.</div>
+</div>
+
+<div class="notice">Wyniki otwierają zewnętrzne wyszukiwarki i serwisy sprzedażowe. Aplikacja nie pobiera jeszcze automatycznie cen, stanów magazynowych ani nie potwierdza zgodności części z autem.</div>
 </section>
 
 <section id="scanner" class="page">
- <div class="section-head"><h2>Skaner części</h2><span class="pill">APARAT</span></div>
- <div class="card"><p class="muted">Zeskanuj kod kreskowy aparatem lub wpisz numer części ręcznie.</p><video id="video" playsinline style="width:100%;border-radius:12px;display:none;background:#050505"></video><canvas id="canvas" hidden></canvas>
- <div class="hero-actions"><button class="btn" onclick="startScan()">Uruchom aparat</button><button class="btn secondary" onclick="stopScan()">Zatrzymaj</button></div>
- <label>Numer części / kod</label><input id="scanValue" class="field" placeholder="Wpisz lub zeskanuj kod"><button class="btn" onclick="useScannedCode()">Szukaj numeru</button>
- <label>Zdjęcie części (analiza AI po podłączeniu usługi)</label><input class="field" id="partPhoto" type="file" accept="image/*" capture="environment" onchange="previewPhoto(event)"><img id="photoPreview" class="photo-preview"><button class="btn secondary" onclick="sendPhotoToAI()">Przeanalizuj zdjęcie</button>
- <div id="scanStatus" class="tagline">Skanowanie kodów zależy od obsługi BarcodeDetector w przeglądarce.</div></div>
- <div class="notice">Aparat wymaga połączenia HTTPS i zgody na dostęp. Jeśli skaner kodu nie działa w Twoim Chrome, wpisz numer ręcznie.</div>
+<div class="section-head"><h2>Skaner części</h2><span class="pill">APARAT</span></div>
+<div class="card">
+<p class="muted">Zeskanuj kod kreskowy aparatem lub wpisz numer części ręcznie.</p>
+<video id="video" playsinline style="width:100%;border-radius:12px;display:none;background:#050505"></video>
+<canvas id="canvas" hidden></canvas>
+<div class="hero-actions">
+<button class="btn" onclick="startScan()">Uruchom aparat</button>
+<button class="btn secondary" onclick="stopScan()">Zatrzymaj</button>
+</div>
+<label>Numer części / kod</label>
+<input id="scanValue" class="field" placeholder="Wpisz lub zeskanuj kod">
+<button class="btn" onclick="useScannedCode()">Szukaj numeru</button>
+<label>Zdjęcie części (analiza AI po podłączeniu usługi)</label>
+<input class="field" id="partPhoto" type="file" accept="image/*" capture="environment" onchange="previewPhoto(event)">
+<img id="photoPreview" class="photo-preview">
+<button class="btn secondary" onclick="sendPhotoToAI()">Przeanalizuj zdjęcie</button>
+<div id="scanStatus" class="tagline">Skanowanie kodów zależy od obsługi BarcodeDetector w przeglądarce.</div>
+</div>
+<div class="notice">Aparat wymaga połączenia HTTPS i zgody na dostęp. Jeśli skaner kodu nie działa w Chrome, wpisz numer ręcznie.</div>
 </section>
 
 <section id="garage" class="page">
- <div class="section-head"><h2>Mój garaż</h2><span class="pill">POJAZDY</span></div>
- <div class="card"><h3 style="margin-top:0;font-size:14px">Dodaj samochód</h3>
- <label>Marka</label><input id="make" class="field" placeholder="Np. Ford">
- <label>Model</label><input id="model" class="field" placeholder="Np. Focus">
- <div class="row"><div style="flex:1"><label>Rok</label><input id="year" class="field" inputmode="numeric" placeholder="2012"></div><div style="flex:1"><label>Silnik</label><input id="engine" class="field" placeholder="1.6 TDCi"></div></div>
- <label>VIN (opcjonalnie)</label><input id="vin" class="field" maxlength="17" placeholder="17 znaków VIN">
- <button class="btn" onclick="addVehicle()">Zapisz samochód</button></div>
- <div id="garageList"></div>
+<div class="section-head"><h2>Mój garaż</h2><span class="pill">POJAZDY</span></div>
+<div class="card">
+<h3 style="margin-top:0;font-size:14px">Dodaj samochód</h3>
+<label>Marka</label>
+<input id="make" class="field" placeholder="Np. Ford">
+<label>Model</label>
+<input id="model" class="field" placeholder="Np. Focus">
+<div class="row">
+<div style="flex:1"><label>Rok</label><input id="year" class="field" inputmode="numeric" placeholder="2012"></div>
+<div style="flex:1"><label>Silnik</label><input id="engine" class="field" placeholder="1.6 TDCi"></div>
+</div>
+<label>VIN (opcjonalnie)</label>
+<input id="vin" class="field" maxlength="17" placeholder="17 znaków VIN">
+<button class="btn" onclick="addVehicle()">Zapisz samochód</button>
+</div>
+<div id="garageList"></div>
 </section>
 
 <section id="ai" class="page">
- <div class="section-head"><h2>Asystent BRON AI</h2><span class="pill">AI ASSISTANT</span></div>
- <div class="card"><p class="muted">Opisz samochód i część, której szukasz. Asystent pomoże przygotować zapytanie i wskaże, jakie dane trzeba sprawdzić.</p>
- <label>Twoje pytanie</label><textarea id="aiQuestion" class="field" rows="4" placeholder="Np. Szukam zestawu sprzęgła do Forda Focusa 2012, 1.6 TDCi..."></textarea>
- <button class="btn" onclick="askAI()">Zapytaj BRON AI</button><div id="aiAnswer" style="margin-top:13px"></div></div>
- <div class="notice">Tryb demonstracyjny działa bez klucza API. Aby włączyć prawdziwe odpowiedzi AI, należy skonfigurować bezpieczny serwer pośredniczący. Nie wpisuj klucza API bezpośrednio w aplikacji.</div>
- <div class="card"><label>Adres własnego API (opcjonalnie)</label><input id="apiUrl" class="field" placeholder="https://twoj-serwer.example/api/assistant"><button class="btn secondary" onclick="saveApi()">Zapisz adres API</button><div class="tagline">Adres zapisuje się lokalnie w telefonie.</div></div>
+<div class="section-head"><h2>Asystent BRON AI</h2><span class="pill">AI ASSISTANT</span></div>
+<div class="card">
+<p class="muted">Opisz samochód i część, której szukasz. Asystent pomoże przygotować zapytanie i wskaże, jakie dane trzeba sprawdzić.</p>
+<label>Twoje pytanie</label>
+<textarea id="aiQuestion" class="field" rows="4" placeholder="Np. Szukam zestawu sprzęgła do Forda Focusa 2012, 1.6 TDCi..."></textarea>
+<button class="btn" onclick="askAI()">Zapytaj BRON AI</button>
+<div id="aiAnswer" style="margin-top:13px"></div>
+</div>
+<div class="notice">Tryb demonstracyjny działa bez klucza API. Aby włączyć prawdziwe odpowiedzi AI, należy skonfigurować bezpieczny serwer pośredniczący. Nie wpisuj klucza API bezpośrednio w aplikacji.</div>
+<div class="card">
+<label>Adres własnego API (opcjonalnie)</label>
+<input id="apiUrl" class="field" placeholder="https://twoj-serwer.example/api/assistant">
+<button class="btn secondary" onclick="saveApi()">Zapisz adres API</button>
+<div class="tagline">Adres zapisuje się lokalnie w telefonie.</div>
+</div>
 </section>
 
 <section id="settings" class="page">
- <div class="section-head"><h2>Ustawienia</h2><span class="pill">SYSTEM</span></div>
- <div class="card"><b>BRON PARTS FINDER</b><p class="muted">Wersja 1.0.0 • aplikacja PWA</p><hr><p class="muted">Dane garażu i historia są przechowywane lokalnie w pamięci przeglądarki na tym urządzeniu.</p><button class="btn secondary" onclick="exportData()">Eksportuj moje dane</button> <button class="btn ghost small" onclick="clearData()">Wyczyść dane</button></div>
- <div class="notice">Ta wersja jest fundamentem aplikacji. Integracje z katalogami producentów, sklepami i dostawcami danych wymagają osobnych źródeł/API i mogą wymagać kluczy lub płatnych kont.</div>
+<div class="section-head"><h2>Ustawienia</h2><span class="pill">SYSTEM</span></div>
+<div class="card">
+<b>BRON PARTS FINDER</b>
+<p class="muted">Wersja 1.0.0 • aplikacja PWA</p>
+<hr>
+<p class="muted">Dane garażu i historia są przechowywane lokalnie w pamięci przeglądarki na tym urządzeniu.</p>
+<button class="btn secondary" onclick="exportData()">Eksportuj moje dane</button>
+<button class="btn ghost small" onclick="clearData()">Wyczyść dane</button>
+</div>
+<div class="notice">Integracje z katalogami producentów, sklepami i dostawcami danych wymagają osobnych źródeł/API. Niektóre mogą wymagać kluczy lub płatnych kont.</div>
 </section>
-</main>
+</div>
 
-<nav class="tabs"><div class="tabs-inner">
+<nav class="tabs">
+<div class="tabs-inner">
 <button class="tab active" data-page="home" onclick="showPage('home')"><span>⌂</span>Start</button>
 <button class="tab" data-page="search" onclick="showPage('search')"><span>⌕</span>Części</button>
 <button class="tab" data-page="scanner" onclick="showPage('scanner')"><span>▦</span>Skaner</button>
 <button class="tab" data-page="garage" onclick="showPage('garage')"><span>🚘</span>Garaż</button>
 <button class="tab" data-page="settings" onclick="showPage('settings')"><span>⚙</span>Więcej</button>
-</div></nav>
+</div>
+</nav>
+
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>
