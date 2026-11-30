@@ -104,7 +104,7 @@ function renderCatalogResults(data) {
   return `
    <div class="card empty">
     Katalog nie zwrócił listy części dla tego numeru.
-    Spróbuj sprawdzić numer OEM lub skorzystaj z wyszukiwarek poniżej.
+    Sprawdź numer OEM lub skorzystaj z wyszukiwarek poniżej.
    </div>
    <details class="card">
     <summary>Szczegóły odpowiedzi katalogu</summary>
@@ -148,9 +148,9 @@ function renderCatalogResults(data) {
      <h3>${esc(name || "Pozycja katalogowa " + (index + 1))}</h3>
      ${brand ? `<p>Producent: <b>${esc(brand)}</b></p>` : ""}
      ${number ? `<p>Numer: <b>${esc(number)}</b></p>` : ""}
-     ${extra.map(([key, value]) => `
-      <p class="muted">${esc(key)}: ${esc(value)}</p>
-     `).join("")}
+     ${extra.map(([key, value]) =>
+      `<p class="muted">${esc(key)}: ${esc(value)}</p>`
+     ).join("")}
     </div>
    `;
   }).join("")}
@@ -158,20 +158,22 @@ function renderCatalogResults(data) {
 }
 
 async function searchCatalog(query) {
- const results = $("partsResults");
+ const results = $("catalogResults");
 
- results.innerHTML = `
-  <div class="card">
-   <b>Łączenie z katalogiem AutoPartsAPI…</b>
-   <p class="muted">Pobieranie danych z serwera.</p>
-  </div>
- `;
+ if (results) {
+  results.innerHTML = `
+   <div class="card">
+    <b>Łączenie z katalogiem AutoPartsAPI...</b>
+    <p class="muted">Pobieranie danych z serwera.</p>
+   </div>
+  `;
+ }
 
  try {
   const response = await fetch(API_BASE + "/api/parts/search", {
-   method: "POST",
-   headers: {"Content-Type": "application/json"},
-   body: JSON.stringify({query})
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({query})
   });
 
   const text = await response.text();
@@ -180,7 +182,7 @@ async function searchCatalog(query) {
   try {
    data = JSON.parse(text);
   } catch {
-   throw new Error("Serwer zwrócił nieprawidłową odpowiedź.");
+   throw new Error("Nieprawidłowa odpowiedź serwera.");
   }
 
   if (!response.ok || data.ok === false) {
@@ -188,6 +190,7 @@ async function searchCatalog(query) {
   }
 
   return renderCatalogResults(data.data ?? data);
+
  } catch (error) {
   return `
    <div class="notice">
@@ -200,11 +203,13 @@ async function searchCatalog(query) {
 }
 
 async function searchParts(query) {
- const q = (query ?? $("q").value).trim();
+ const q = (query ?? $("q")?.value ?? "").trim();
 
  if (!q) {
-  $("partsResults").innerHTML =
-   '<div class="empty">Wpisz nazwę części lub numer katalogowy.</div>';
+  if ($("partsResults")) {
+   $("partsResults").innerHTML =
+    '<div class="empty">Wpisz nazwę części lub numer katalogowy.</div>';
+  }
   return;
  }
 
@@ -230,7 +235,7 @@ async function searchParts(query) {
    ${car ? `<p class="muted">Samochód: <b>${esc(car)}</b></p>` : ""}
    <p class="muted">
     Katalog AutoPartsAPI wyszukuje po numerze OEM.
-    Wyniki nie oznaczają automatycznie potwierdzonej zgodności z pojazdem.
+    Wyniki nie potwierdzają automatycznie zgodności z pojazdem.
    </p>
   </div>
   <div id="catalogResults"></div>
@@ -272,7 +277,7 @@ function externalPart(q) {
 }
 
 function searchExternal() {
- const q = $("q").value.trim();
+ const q = $("q")?.value.trim();
  if (!q) {
   alert("Najpierw wpisz nazwę lub numer części.");
   return;
@@ -332,7 +337,7 @@ function addVehicle() {
  localStorage.setItem("bronVehicles", JSON.stringify(vehicles));
 
  ["make", "model", "year", "engine", "vin"].forEach(id => {
-  $(id).value = "";
+  if ($(id)) $(id).value = "";
  });
 
  renderGarage();
@@ -381,8 +386,8 @@ async function startScan() {
 
  try {
   scanStream = await navigator.mediaDevices.getUserMedia({
-   video: {facingMode: {ideal: "environment"}},
-   audio: false
+   video: {facingMode:{ideal:"environment"}},
+   audio:false
   });
 
   $("video").srcObject = scanStream;
@@ -390,7 +395,7 @@ async function startScan() {
   await $("video").play();
 
   const detector = new BarcodeDetector({
-   formats: ["code_128", "ean_13", "ean_8", "upc_a", "upc_e", "qr_code", "data_matrix"]
+   formats:["code_128","ean_13","ean_8","upc_a","upc_e","qr_code","data_matrix"]
   });
 
   scanTimer = setInterval(async () => {
@@ -417,7 +422,7 @@ function stopScan() {
  if (scanStream) scanStream.getTracks().forEach(track => track.stop());
  scanStream = null;
 
- $("video").style.display = "none";
+ if ($("video")) $("video").style.display = "none";
 }
 
 function useScannedCode() {
@@ -443,7 +448,7 @@ function previewPhoto(e) {
 }
 
 async function sendPhotoToAI() {
- const file = $("partPhoto").files?.[0];
+ const file = $("partPhoto")?.files?.[0];
 
  if (!file) {
   alert("Najpierw wybierz zdjęcie części.");
@@ -454,13 +459,9 @@ async function sendPhotoToAI() {
   "Zdjęcie wybrane. Rozpoznawanie obrazu nie jest jeszcze podłączone do serwera.";
 }
 
-// BRON AI — połączenie z serwerem Render
-function getAppToken() {
- return localStorage.getItem(TOKEN_STORAGE) || "";
-}
-
+// BRON AI — połączenie z prawdziwym endpointem JSON
 async function askAI() {
- const q = $("aiQuestion").value.trim();
+ const q = $("aiQuestion")?.value.trim();
 
  if (!q) {
   alert("Wpisz pytanie.");
@@ -468,34 +469,33 @@ async function askAI() {
  }
 
  const answerBox = $("aiAnswer");
- answerBox.innerHTML = '<div class="card">Łączenie z BRON AI...</div>';
+ answerBox.innerHTML = '<div class="card">BRON AI analizuje pytanie...</div>';
 
- // Zachowujemy historię rozmowy w bieżącej sesji.
  aiMessages.push({role:"user", content:q});
- aiMessages = aiMessages.slice(-24);
+ aiMessages = aiMessages.slice(-20);
 
- let token = getAppToken();
-
- async function sendRequest() {
-  const headers = {"Content-Type":"application/json"};
-  if (token) headers["x-app-token"] = token;
-
-  return fetch(API_BASE + "/api/chat", {
-   method:"POST",
-   headers,
-   body:JSON.stringify({
-    messages:aiMessages,
-    search:false
-   })
-  });
- }
+ let token = localStorage.getItem(TOKEN_STORAGE) || "";
 
  try {
-  let response = await sendRequest();
+  const conversation = aiMessages.map(m =>
+   (m.role === "user" ? "Użytkownik: " : "BRON AI: ") + m.content
+  ).join("\n\n");
 
-  // Jeśli serwer wymaga APP_TOKEN, pytamy o niego w aplikacji.
+  async function send() {
+   const headers = {"Content-Type":"application/json"};
+   if (token) headers["x-app-token"] = token;
+
+   return fetch(API_BASE + "/api/chat", {
+    method:"POST",
+    headers,
+    body:JSON.stringify({message:conversation})
+   });
+  }
+
+  let response = await send();
+
   if (response.status === 401) {
-   const entered = prompt("Serwer wymaga APP_TOKEN. Wpisz wartość ustawioną w Render:");
+   const entered = prompt("Wpisz APP_TOKEN ustawiony w Render:");
 
    if (!entered || !entered.trim()) {
     throw new Error("Nie podano APP_TOKEN.");
@@ -503,95 +503,41 @@ async function askAI() {
 
    token = entered.trim();
    localStorage.setItem(TOKEN_STORAGE, token);
-   response = await sendRequest();
+   response = await send();
   }
 
-  if (!response.ok) {
-   const errorText = await response.text();
-   let errorMessage = "Błąd serwera HTTP " + response.status;
+  const data = await response.json();
 
-   try {
-    const errorData = JSON.parse(errorText);
-    errorMessage = errorData.error || errorData.message || errorMessage;
-   } catch {}
-
-   throw new Error(errorMessage);
+  if (!response.ok || data.ok === false) {
+   throw new Error(data.error || "Błąd HTTP " + response.status);
   }
 
-  if (!response.body) {
-   throw new Error("Serwer nie zwrócił strumienia odpowiedzi.");
-  }
+  const reply = data.reply || data.answer;
+  if (!reply) throw new Error("Serwer nie zwrócił odpowiedzi.");
 
-  answerBox.innerHTML = '<div class="card"><b>BRON AI</b><p id="aiStreamText"></p><span class="muted">Odpowiadam...</span></div>';
+  aiMessages.push({role:"assistant", content:reply});
+  aiMessages = aiMessages.slice(-20);
 
-  const output = $("aiStreamText");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
+  answerBox.innerHTML =
+   '<div class="card"><b>BRON AI</b><p id="bronAIReply" style="white-space:pre-wrap"></p><small class="muted"></small></div>';
 
-  let buffer = "";
-  let answer = "";
-
-  while (true) {
-   const {value, done} = await reader.read();
-   if (done) break;
-
-   buffer += decoder.decode(value, {stream:true});
-   const lines = buffer.split("\n");
-   buffer = lines.pop() || "";
-
-   for (const line of lines) {
-    const trimmed = line.trim();
-
-    if (!trimmed.startsWith("data:")) continue;
-
-    const dataText = trimmed.slice(5).trim();
-    if (!dataText || dataText === "[DONE]") continue;
-
-    try {
-     const data = JSON.parse(dataText);
-     const chunk = data.t ?? data.text ?? data.delta?.text ?? "";
-
-     if (chunk) {
-      answer += chunk;
-      output.textContent = answer;
-     }
-
-     if (data.error) {
-      throw new Error(data.error);
-     }
-    } catch (e) {
-     if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
-      if (e.message && !e.message.includes("JSON")) throw e;
-     }
-    }
-   }
-  }
-
-  if (!answer.trim()) {
-   throw new Error("BRON AI zwrócił pustą odpowiedź.");
-  }
-
-  aiMessages.push({role:"assistant", content:answer.trim()});
-  aiMessages = aiMessages.slice(-24);
-
-  const status = answerBox.querySelector(".muted");
-  if (status) status.textContent = "Odpowiedź BRON AI";
+  $("bronAIReply").textContent = reply;
+  answerBox.querySelector("small").textContent =
+   "Silnik AI: " + (data.provider || "aktywny");
 
  } catch (error) {
-  // Usuwamy ostatnie pytanie z historii, jeżeli nie otrzymano odpowiedzi.
   if (aiMessages.length && aiMessages[aiMessages.length - 1].role === "user") {
    aiMessages.pop();
   }
 
   answerBox.innerHTML =
-   '<div class="notice"><b>BRON AI — błąd połączenia</b><p>' +
-   esc(error.message || error) +
-   '</p></div>';
+   '<div class="notice"><b>Błąd BRON AI</b><p>' +
+   esc(error.message) + '</p></div>';
  }
 }
 
 function saveApi() {
- alert("BRON AI korzysta teraz z wbudowanego serwera Render. Nie musisz wpisywać osobnego adresu API.");
+ alert("BRON AI korzysta z serwera Render. Nie trzeba wpisywać osobnego adresu API.");
 }
 
 function exportData() {
